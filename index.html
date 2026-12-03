@@ -569,15 +569,38 @@ function faltaVuelta(){
   return f;
 }
 /* ====== Tonelaje por voz ====== */
-const NUM={cero:0,un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,veinte:20,veintiun:21,veintiuno:21,veintidos:22,veintitres:23,veinticuatro:24,veinticinco:25,veintiseis:26,veintisiete:27,veintiocho:28,veintinueve:29,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90,cien:100,ciento:100,doscientos:200,doscientas:200,trescientos:300,trescientas:300,cuatrocientos:400,cuatrocientas:400};
-function palabrasNum(s){ let t=0,hay=false; String(s).split(/[\s-]+/).forEach(w=>{ if(NUM[w]!=null){ t+=NUM[w]; hay=true; } }); return hay?t:null; }
+const NUM={cero:0,un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,veinte:20,veintiun:21,veintiuno:21,veintidos:22,veintitres:23,veinticuatro:24,veinticinco:25,veintiseis:26,veintisiete:27,veintiocho:28,veintinueve:29,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90,cien:100,ciento:100,siento:100,sien:100,cientos:100,doscientos:200,doscientas:200,dociento:200,docientos:200,trescientos:300,trescientas:300,cuatrocientos:400,cuatrocientas:400};
+/* Junta las partes de un número dicho por pedazos: "100 85" → 185, "180 y 5" → 185, "ciento 85" → 185 */
+function palabrasNum(s){
+  const vals=[]; String(s).split(/[\s-]+/).forEach(w=>{ if(!w) return; if(/^\d+$/.test(w)) vals.push(+w); else if(NUM[w]!=null) vals.push(NUM[w]); });
+  if(!vals.length) return null;
+  const lugar=n=>{ let p=1; while(n>0 && n%(p*10)===0) p*=10; return n===0?Infinity:p; };
+  let t=null;
+  for(const v of vals){
+    if(t===null){ t=v; continue; }
+    if(v<lugar(t) && !(t<100 && v>=10)) t+=v;   // se suma a lo anterior (100+85, 180+5, 20+5)
+    else if(t<10 && v===100) t*=100;          // "dos cien" → 200
+    else break;                                // empieza otro número: se queda con el primero
+  }
+  return t;
+}
 function leerNumero(txt){
-  const t=String(txt||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-  const m=t.match(/\d+(?:[.,]\d+)?/); if(m) return parseFloat(m[0].replace(',','.'));
+  let t=String(txt||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  t=t.replace(/(\d)\s*[.,]\s*(\d)/g,'$1.$2');                  // 185,5 / 185 . 5 → 185.5
+  t=t.replace(/\b(toneladas?|tons?|t|y|con|son|es|de|el|la)\b/g,' ');
+  const m=t.match(/\d+\.\d+/); if(m) return parseFloat(m[0]);
   const pt=t.split(/\s+(?:punto|coma)\s+/), e=palabrasNum(pt[0]);
   if(e==null) return null;
-  if(pt[1]){ const d=palabrasNum(pt[1]); if(d!=null) return parseFloat(e+'.'+d); }
+  if(pt[1]){ const d=palabrasNum(pt[1]); if(d!=null && d<10) return parseFloat(e+'.'+d); }
   return e;
+}
+/* De todo lo que entendió el celular, elige el tonelaje más probable (un 789-C carga entre 100 y 300 t) */
+function mejorTonelaje(frases){
+  let otro=null;
+  for(const a of frases){ if(String(a).indexOf('__')===0) continue; const n=leerNumero(a); if(n==null) continue;
+    if(n>=100 && n<=300) return Math.round(n*10)/10;
+    if(otro==null && n>=20 && n<=400) otro=Math.round(n*10)/10; }
+  return otro;
 }
 function nativo(){ const n=window.flutter_inappwebview; return n&&n.callHandler?n:null; }
 function hablar(t){
@@ -642,7 +665,8 @@ async function tonelaje(){
     let ton=null, oido='', aviso2='';
     if(frases.includes('__sinvoz__')) aviso2='El celular no tiene activado el reconocimiento de voz (Google).';
     const er=frases.find(x=>String(x).indexOf('__error__:')===0); if(er) aviso2='Error del micrófono: '+er.slice(10);
-    for(const a of frases){ if(String(a).indexOf('__')===0) continue; if(!oido) oido=a; const n=leerNumero(a); if(n!=null && n>=20 && n<=400){ ton=Math.round(n*10)/10; break; } }
+    for(const a of frases){ if(String(a).indexOf('__')!==0){ oido=a; break; } }
+    ton=mejorTonelaje(frases);
     if(ton!=null){
       fallosVoz=0;
       hablar('Escuché '+String(ton).replace('.',' coma ')+' toneladas. ¿Está bien?');
@@ -833,6 +857,7 @@ async function enviarTurno(){
   enviandoTurno=true;
   try{ clearTimeout(tEstado); await prepararEstado(); }catch(e){}
   try{ await encolar('Fin de turno'); } finally { enviandoTurno=false; }
+  gpsCerrarTurno(draft.caex);
   draft = nuevo(); calMes=null; await kvSet('draft', draft); pintar(); scrollTo(0,0);
   aviso(navigator.onLine ? 'Enviando turno…' : 'Sin señal: el turno quedó guardado y se enviará solo al volver la señal');
   sincronizar();
@@ -1492,6 +1517,8 @@ async function gpsIniciar(){
   gpsCaex=String(draft.caex); gpsOp=draft.operador||'';
   if(gpsNativo){
     gpsIniciando=true;
+    /* Si el GPS ya está andando (por ejemplo después de volver a abrir la app), no se vuelve a pedir nada */
+    try{ if(await window.flutter_inappwebview.callHandler('gps', JSON.stringify({accion:'activo'}))===true){ gpsWatch='nativo'; gpsIniciando=false; gpsBarra(); return; } }catch(e){}
     try{
       let primera=false; try{ primera=!localStorage.getItem('gpsPermisosVistos'); localStorage.setItem('gpsPermisosVistos','1'); }catch(e){}
       if(primera) alert('📍 GPS del CAEX\n\nAhora el celular te pedirá unos permisos (solo esta vez):\n\n1) Ubicación: elige "Permitir todo el tiempo" (o "Mientras se usa la app" y luego "Permitir todo el tiempo").\n2) Notificaciones: Permitir.\n3) Batería: Permitir.\n4) Si se abre "Inicio automático", activa Operadores y vuelve con el botón atrás.');
@@ -1518,10 +1545,35 @@ function gpsParar(avisarFin){
   if(gpsWatch==='nativo'){ try{ window.flutter_inappwebview.callHandler('gps', JSON.stringify({accion:'parar'})); }catch(e){} }
   else if(gpsWatch!==null) navigator.geolocation.clearWatch(gpsWatch);
   gpsWatch=null;
-  if(avisarFin && gpsCaex) fetch(API,{method:'POST',body:JSON.stringify({accion:'gpsFin',caex:gpsCaex})}).catch(()=>{});
+  if(avisarFin && gpsCaex) gpsFinEnviar(gpsCaex);
   gpsBarra();
 }
+/* Al cerrar y enviar el turno: se apaga el GPS y el CAEX sale del mapa junto con su recorrido.
+   Si no hay señal, el aviso queda guardado y se manda solo al volver la señal. */
+function gpsFinPend(){ try{ return JSON.parse(localStorage.getItem('gpsFinPend')||'[]'); }catch(e){ return []; } }
+function gpsFinGuardar(l){ try{ localStorage.setItem('gpsFinPend',JSON.stringify(l)); }catch(e){} }
+function gpsFinEnviar(caex){
+  caex=String(caex||''); if(!caex) return;
+  const l=gpsFinPend(); if(!l.includes(caex)){ l.push(caex); gpsFinGuardar(l); }
+  gpsFinReintentar();
+}
+let gpsFinOcupado=false;
+async function gpsFinReintentar(){
+  if(gpsFinOcupado || !navigator.onLine) return; const l=gpsFinPend(); if(!l.length) return;
+  gpsFinOcupado=true;
+  try{ for(const c of l){ try{ const j=await (await fetch(API,{method:'POST',body:JSON.stringify({accion:'gpsFin',caex:c})})).json();
+        if(j.ok) gpsFinGuardar(gpsFinPend().filter(x=>x!==c)); }catch(e){ break; } } }
+  finally{ gpsFinOcupado=false; }
+}
+function gpsCerrarTurno(caex){
+  if(caex) gpsCaex=String(caex);
+  if(gpsWatch) gpsParar(true);
+  else { if(gpsNativo){ try{ window.flutter_inappwebview.callHandler('gps', JSON.stringify({accion:'parar'})); }catch(e){} } gpsFinEnviar(gpsCaex); }
+  gpsBuf=[]; gpsNegado=false; try{localStorage.removeItem('gpsOff');}catch(e){}
+}
+window.addEventListener('online',gpsFinReintentar);
 setInterval(()=>{
+  gpsFinReintentar();
   const turno=draft && draft.horaInicio && draft.caex;
   if(turno && !gpsWatch && !gpsApagadoPorUsuario()) gpsIniciar();
   if(!turno && gpsWatch){ gpsParar(true); try{localStorage.removeItem('gpsOff');}catch(e){} }
