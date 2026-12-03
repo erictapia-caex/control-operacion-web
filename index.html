@@ -533,7 +533,7 @@ function pintar(){
   relojFin.innerHTML = (draft.finBloq
     ? botonHora('Hora final de turno', draft.horaFin, '', true)
     : relojHTML('horaFin','Hora final de turno',"marcar('horaFin')"))
-    +'<div class="dur">'+(draft.finBloq?'Listo. Ahora toca 🔒 Cerrar turno y enviar.':'Escribe el horómetro final y luego marca la hora final. Después ya no se podrán cambiar.')+'</div>';
+    +'<div class="dur">'+(draft.finBloq?'Listo. Ahora toca 🔒 Cerrar turno y enviar.':'Escribe el horómetro final y luego marca la hora final. La hora final ya no se podrá cambiar.')+'</div>';
   listaDet.innerHTML = draft.detenciones.map((d,i)=>`<div class="item">
       <div class="cab">Detención ${i+1}<button class="quitar" onclick="quitar('detenciones',${i})">✕ Quitar</button></div>
       <div class="chips det">${TIPOS.map(t=>`<button class="chip ${d.tipo===t?'sel':''}" onclick="tipoDet(${i},'${t}')">${t}</button>`).join('')}</div>
@@ -573,7 +573,7 @@ function marcar(k){
     if(draft.finBloq) return aviso('La hora final ya está marcada y no se puede cambiar.');
     if(draft.horFin===''||draft.horFin==null) return alert('⚠️ Escribe primero el horómetro final.');
     if(parseFloat(draft.horFin) < parseFloat(draft.horIni)) return alert('⚠️ El horómetro final no puede ser menor que el inicial.');
-    if(!confirm('Al marcar la hora final ya no se podrán cambiar el horómetro final ni la hora final.\n\n¿Aceptar?')) return;
+    if(!confirm('Al marcar la hora final ya no se podrá cambiar la hora final.\n(El horómetro final sí se puede corregir con el teclado antes de enviar.)\n\n¿Aceptar?')) return;
     draft.horaFin=ahora(); draft.finBloq=true; guardar(); pintar(); return;
   }
   if(draft[k] && !confirm('¿Reemplazar la hora marcada ('+draft[k]+') por la hora actual?')) return; draft[k]=ahora(); guardar(); pintar(); }
@@ -814,7 +814,7 @@ function pintarBloqueo(){
   /* Sin bloqueo: nombre, CAEX, horómetros, fecha, grupo y turno se corrigen directo (con el teclado o tocando otra opción).
      Solo el horómetro final queda fijo después de marcar la hora final. */
   operador.disabled=false; horIni.disabled=false; caex.disabled=false;
-  horFin.disabled=!!draft.finBloq;
+  horFin.disabled=false;
   cal.classList.remove('bloqueado'); grupos.classList.remove('bloqueado'); turnos.classList.remove('bloqueado');
   bloqAviso.innerHTML=''; bloqAviso.style.display='none';
 }
@@ -1680,7 +1680,7 @@ setInterval(()=>{
   <button type="button" onclick="actualizarApp()" style="margin-top:8px;background:#0a7d2c;color:#fff;border:0;border-radius:8px;padding:9px 26px;font-size:16px;font-weight:bold">Actualizar</button>
 </div>
 <script>
-var APP_VERSION='2026-12-03i';
+var APP_VERSION='2026-12-03j';
 (function(){
   if(location.protocol.indexOf('http')!==0 || location.hostname.indexOf('github.io')<0) return; // solo en la app del enlace
   var mostrado=false;
