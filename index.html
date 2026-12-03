@@ -576,7 +576,7 @@ function marcar(k){
     if(!confirm('Al marcar la hora final ya no se podrán cambiar el horómetro final ni la hora final.\n\n¿Aceptar?')) return;
     draft.horaFin=ahora(); draft.finBloq=true; guardar(); pintar(); return;
   }
-  if(draft[k] && !confirm('¿Reemplazar la hora marcada ('+draft[k]+') por la hora actual?')) return; draft[k]=ahora(); if(k==='horaInicio' && draft.operador.trim() && draft.caex && draft.horIni!=='' && draft.fecha && draft.grupo && draft.turno){ draft.bloq=true; draft.editando=false; } guardar(); pintar(); }
+  if(draft[k] && !confirm('¿Reemplazar la hora marcada ('+draft[k]+') por la hora actual?')) return; draft[k]=ahora(); guardar(); pintar(); }
 function marcarDet(i,c){ const d=draft.detenciones[i]; if(d[c] && !confirm('¿Reemplazar la hora marcada ('+d[c]+') por la hora actual?')) return; d[c]=ahora(); guardar(); pintar(); }
 function tipoDet(i,t){ draft.detenciones[i].tipo=t; guardar(); pintar(); }
 function agregarDet(){ draft.detenciones.push({tipo:'',inicio:'',fin:''}); guardar(); pintar(); }
@@ -808,32 +808,15 @@ function pintarCal(){
     <div class="grid">${g}</div><div class="elegida">${draft.fecha?'Fecha elegida: '+draft.fecha.split('-').reverse().join('-'):'Toca un día'}</div>`;
 }
 function cambiarMes(n){ let m=calMes.m+n,a=calMes.a; if(m<0){m=11;a--;} if(m>11){m=0;a++;} calMes={a,m}; pintarCal(); }
-function elegirDia(v){ if(draft.bloq) return aviso('Fecha protegida. Toca ✏️ Editar para cambiarla.'); draft.fecha=v; guardar(); pintarCal(); }
+function elegirDia(v){ draft.fecha=v; guardar(); pintarCal(); }
 /* ====== Bloqueo de datos del turno (nombre, CAEX, horómetro inicial, fecha) ====== */
 function pintarBloqueo(){
-  const b=!!draft.bloq, ed=!!draft.editando;
-  /* Protegido: nombre, CAEX, horómetro inicial, fecha, grupo y turno. En "Editar" se abren todos menos el CAEX */
-  operador.disabled=b; horIni.disabled=b; caex.disabled=b||ed;
-  horFin.disabled=!!draft.finBloq && !ed;
-  cal.classList.toggle('bloqueado',b);
-  grupos.classList.toggle('bloqueado',b); turnos.classList.toggle('bloqueado',b);
-  bloqAviso.innerHTML = b
-    ? '<span>🔒 Datos del turno protegidos.</span><button onclick="desbloquear()">✏️ Editar</button>'
-    : ((ed||draft.horaInicio) ? '<span>✏️ Editando: nombre, fecha, horómetros, grupo y turno</span><button onclick="bloquear()">🔒 Listo</button>' : '');
-  bloqAviso.style.display = bloqAviso.innerHTML ? 'flex' : 'none';
-}
-function bloquear(){
-  if(!draft.operador.trim()||draft.horIni===''||!draft.fecha||!draft.grupo||!draft.turno) return alert('Completa nombre, horómetro inicial, fecha, grupo y turno antes de terminar.');
-  if(draft.finBloq && (draft.horFin===''||parseFloat(draft.horFin)<parseFloat(draft.horIni))) return alert('⚠️ El horómetro final no puede quedar vacío ni ser menor que el inicial.');
-  const a=draft.antesEdit||{}; const cambio=a.operador!==draft.operador.trim()||a.fecha!==draft.fecha;
-  draft.bloq=true; draft.editando=false; delete draft.antesEdit;
-  /* si cambió el nombre o la fecha, las vueltas ya enviadas se corrigen en la hoja */
-  let n=0; if(cambio) (draft.pesometros||[]).forEach(p=>{ if(p.env && p.vid && (p.voz||p.foto)){ p.env=false; p.reemp=true; n++; } });
-  guardar(); pintar(); aviso('Datos guardados 🔒'); if(n) enviarVueltas();
-}
-function desbloquear(){
-  if(!confirm('¿Editar nombre, fecha, horómetro inicial, horómetro final, grupo o turno?\n\nLas vueltas, el tonelaje y los horarios no se cambian.')) return;
-  draft.bloq=false; draft.editando=true; draft.antesEdit={operador:draft.operador.trim(), fecha:draft.fecha}; guardar(); pintar();
+  /* Sin bloqueo: nombre, CAEX, horómetros, fecha, grupo y turno se corrigen directo (con el teclado o tocando otra opción).
+     Solo el horómetro final queda fijo después de marcar la hora final. */
+  operador.disabled=false; horIni.disabled=false; caex.disabled=false;
+  horFin.disabled=!!draft.finBloq;
+  cal.classList.remove('bloqueado'); grupos.classList.remove('bloqueado'); turnos.classList.remove('bloqueado');
+  bloqAviso.innerHTML=''; bloqAviso.style.display='none';
 }
 
 /* ====== Fotos (se achican para que pesen poco) ====== */
@@ -1697,7 +1680,7 @@ setInterval(()=>{
   <button type="button" onclick="actualizarApp()" style="margin-top:8px;background:#0a7d2c;color:#fff;border:0;border-radius:8px;padding:9px 26px;font-size:16px;font-weight:bold">Actualizar</button>
 </div>
 <script>
-var APP_VERSION='2026-12-03h';
+var APP_VERSION='2026-12-03i';
 (function(){
   if(location.protocol.indexOf('http')!==0 || location.hostname.indexOf('github.io')<0) return; // solo en la app del enlace
   var mostrado=false;
