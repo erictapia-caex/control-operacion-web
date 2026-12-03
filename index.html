@@ -408,7 +408,6 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;
 
   <button class="enviar" onclick="enviarTurno()">🔒 Cerrar turno y enviar</button>
   <div id="pend" class="pend"></div>
-  <button class="eliminar" onclick="borrarTurnoEnCurso()">🗑 Borrar turno en curso</button>
   </div>
 
   <div id="vHist" hidden>
@@ -519,8 +518,9 @@ function botonHora(texto, v, onclick, bloq){
     ? `<button class="hora ok" ${bloq?'disabled':`onclick="${onclick}"`}><span class="ht">✔ ${texto}<small>${bloq?'🔒 Marcada':'Toca para corregir'}</small></span><b>${v}</b></button>`
     : `<button class="hora" onclick="${onclick}"><span class="hi">🕐</span><span class="ht">${texto}<small>Toca para marcar la hora</small></span></button>`;
 }
-function relojHTML(k, texto, onclick){ return botonHora(texto, draft[k], onclick, false); }
-function relojDet(i, campo, texto){ return botonHora(texto, draft.detenciones[i][campo], `marcarDet(${i},'${campo}')`, false); }
+/* Una hora marcada queda fija: no se puede corregir ni borrar (solo en el Historial con clave, después de enviar) */
+function relojHTML(k, texto, onclick){ return botonHora(texto, draft[k], onclick, !!draft[k]); }
+function relojDet(i, campo, texto){ return botonHora(texto, draft.detenciones[i][campo], `marcarDet(${i},'${campo}')`, !!draft.detenciones[i][campo]); }
 function pintar(){
   pintarBloqueo();
   operador.value = draft.operador; caex.value = draft.caex; horIni.value = draft.horIni||''; horFin.value = draft.horFin||''; pintarCal();
@@ -534,7 +534,7 @@ function pintar(){
     : relojHTML('horaFin','Hora final de turno',"marcar('horaFin')"))
     +'<div class="dur">'+(draft.finBloq?'Listo. Ahora toca 🔒 Cerrar turno y enviar.':'Escribe el horómetro final y luego marca la hora final. La hora final ya no se podrá cambiar.')+'</div>';
   listaDet.innerHTML = draft.detenciones.map((d,i)=>`<div class="item">
-      <div class="cab">Detención ${i+1}<button class="quitar" onclick="quitar('detenciones',${i})">✕ Quitar</button></div>
+      <div class="cab">Detención ${i+1}${(d.inicio||d.fin)?'':`<button class="quitar" onclick="quitar('detenciones',${i})">✕ Quitar</button>`}</div>
       <div class="chips det">${TIPOS.map(t=>`<button class="chip ${d.tipo===t?'sel':''}" onclick="tipoDet(${i},'${t}')">${t}</button>`).join('')}</div>
       ${d.tipo==='Combustible'?`<label>Litros de combustible cargados <span class="obl">*</span></label><input type="number" inputmode="decimal" step="1" value="${d.litros||''}" oninput="draft.detenciones[${i}].litros=this.value;guardar()" placeholder="Ej: 2500">`:''}
       ${d.tipo==='Otro'?`<label>Comentario (¿qué detención fue?) <span class="obl">*</span></label><textarea oninput="draft.detenciones[${i}].comentario=this.value;guardar()" placeholder="Escribe el motivo de la detención">${esc(d.comentario||'')}</textarea>`:''}
@@ -552,7 +552,7 @@ function pintarPes(){
       : p.estado==='enviando' ? '<span class="vest esp">⏳ Enviando…</span>'
       : (navigator.onLine ? '<span class="vest esp">⏳ Por enviar</span>' : '<span class="vest sin">📵 Guardada · se envía al volver la señal</span>');
     return `<div class="item">
-      <div class="cab">Vuelta ${p.n||i+1}${p.hora?' · '+p.hora:''}<button class="quitar" onclick="quitar('pesometros',${i})">✕ Quitar</button></div>
+      <div class="cab">Vuelta ${p.n||i+1}${p.hora?' · '+p.hora:''}</div>
       <div class="vfila"><b>${peso}</b></div>${est}</div>`;
   }).join('');
   sumar();
@@ -575,8 +575,8 @@ function marcar(k){
     if(!confirm('Al marcar la hora final ya no se podrá cambiar la hora final.\n(El horómetro final sí se puede corregir con el teclado antes de enviar.)\n\n¿Aceptar?')) return;
     draft.horaFin=ahora(); draft.finBloq=true; guardar(); pintar(); return;
   }
-  if(draft[k] && !confirm('¿Reemplazar la hora marcada ('+draft[k]+') por la hora actual?')) return; draft[k]=ahora(); guardar(); pintar(); }
-function marcarDet(i,c){ const d=draft.detenciones[i]; if(d[c] && !confirm('¿Reemplazar la hora marcada ('+d[c]+') por la hora actual?')) return; d[c]=ahora(); guardar(); pintar(); }
+  if(draft[k]) return aviso('Esa hora ya está marcada y no se puede cambiar.'); draft[k]=ahora(); guardar(); pintar(); }
+function marcarDet(i,c){ const d=draft.detenciones[i]; if(d[c]) return aviso('Esa hora ya está marcada y no se puede cambiar.'); d[c]=ahora(); guardar(); pintar(); }
 function tipoDet(i,t){ draft.detenciones[i].tipo=t; guardar(); pintar(); }
 function agregarDet(){ draft.detenciones.push({tipo:'',inicio:'',fin:''}); guardar(); pintar(); }
 /* Datos que debe tener cada vuelta para saber de qué CAEX y operador es */
@@ -1420,10 +1420,8 @@ async function borrarTurnoEnCurso(){
   const hay=d.operador||d.caex||d.horIni||d.horFin||d.grupo||d.turno||d.horaInicio||d.colIni||d.colFin||d.horaFin||d.checklist||(d.pesometros||[]).length||(d.detenciones||[]).length;
   if(!hay) return aviso('No hay nada que borrar');
   const nv=(d.pesometros||[]).filter(tiene).length;
-  if(nv){
-    const k=prompt('Este turno ya tiene '+nv+' vuelta(s) registrada(s).\nIngresa la clave para borrarlo:'); if(k===null) return;
-    if(k.trim()!==CLAVE_BORRAR) return alert('Clave incorrecta.');
-  }
+  const hayHora=d.horaInicio||d.colIni||d.colFin||d.horaFin||(d.detenciones||[]).some(x=>x.inicio||x.fin);
+  if(nv||hayHora) return alert('Este turno ya tiene '+(hayHora?'horarios marcados':'')+(hayHora&&nv?' y ':'')+(nv?nv+' vuelta(s) registrada(s)':'')+'.\n\nEso queda como se marcó y no se puede borrar.');
   if(!confirm('¿Borrar TODO el turno en curso?\n\nLa pantalla queda en blanco y no queda nada guardado en la hoja ni en el Historial.')) return;
   const vids=[...(d.quitarVids||[]), ...(d.pesometros||[]).filter(p=>p.vid).map(p=>p.vid)];
   d.borrado=true;
@@ -1684,7 +1682,7 @@ setInterval(()=>{
   <button type="button" onclick="actualizarApp()" style="margin-top:8px;background:#0a7d2c;color:#fff;border:0;border-radius:8px;padding:9px 26px;font-size:16px;font-weight:bold">Actualizar</button>
 </div>
 <script>
-var APP_VERSION='2026-12-03l';
+var APP_VERSION='2026-12-03m';
 (function(){
   if(location.protocol.indexOf('http')!==0 || location.hostname.indexOf('github.io')<0) return; // solo en la app del enlace
   var mostrado=false;
