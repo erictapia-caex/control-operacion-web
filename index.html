@@ -521,8 +521,8 @@ function relojDet(i, campo, texto){ return botonHora(texto, draft.detenciones[i]
 function pintar(){
   pintarBloqueo();
   operador.value = draft.operador; caex.value = draft.caex; horIni.value = draft.horIni||''; horFin.value = draft.horFin||''; pintarCal();
-  grupos.innerHTML = GRUPOS.map(g=>`<button class="chip ${draft.grupo===g?'sel':''}" onclick="draft.grupo='${g}';guardar();pintar()">${g}</button>`).join('');
-  turnos.innerHTML = ['Día','Noche'].map(t=>`<button class="chip ${draft.turno===t?'sel':''}" onclick="draft.turno='${t}';guardar();pintar()">${t==='Día'?'☀️':'🌙'} ${t}</button>`).join('');
+  grupos.innerHTML = GRUPOS.map(g=>`<button class="chip ${draft.grupo===g?'sel':''}" onclick="cambiarTurnoDato('grupo','${g}')">${g}</button>`).join('');
+  turnos.innerHTML = ['Día','Noche'].map(t=>`<button class="chip ${draft.turno===t?'sel':''}" onclick="cambiarTurnoDato('turno','${t}')">${t==='Día'?'☀️':'🌙'} ${t}</button>`).join('');
   imgCheck.hidden = !draft.checklist; if(draft.checklist) imgCheck.src = draft.checklist;
   txtCheck.textContent = draft.checklist ? 'Cambiar foto' : 'Subir foto del checklist';
   relojes.innerHTML = HORAS.map(h=>relojHTML(h.k,h.t,`marcar('${h.k}')`)).join('');
@@ -736,6 +736,13 @@ function fotoPes(i){ tomarFoto(f=>{ const p=draft.pesometros[i], nueva=!p.foto; 
   p.env=false; p.ton=''; p.rev=false;
   sumar(); guardar(); pintar(); if(nueva) aviso('Vuelta '+draft.vueltas+' sumada ✔'); enviarVueltas(); }); }
 
+/* Al corregir Grupo o Turno: queda solo el nuevo, y las vueltas ya enviadas se corrigen en la hoja */
+function cambiarTurnoDato(k,v){
+  if(draft[k]===v) return;
+  draft[k]=v;
+  let n=0; (draft.pesometros||[]).forEach(p=>{ if(p.env && p.vid && (p.voz||p.foto)){ p.env=false; p.reemp=true; n++; } });
+  guardar(); pintar(); if(n) enviarVueltas();
+}
 /* ====== Envío en vivo de cada vuelta ====== */
 let enviandoV=false;
 async function enviarVueltas(){
@@ -751,10 +758,11 @@ async function enviarVueltas(){
       if(!tiene(p) || p.env || !p.vid) continue;
       if(!navigator.onLine) break;
       p.estado='enviando'; if(d===draft) pintarPes();
+      const gEnv=d.grupo, tEnv=d.turno;
       const j=await (await fetch(API,{method:'POST',body:JSON.stringify({accion:'vuelta', vid:p.vid, ts:p.ts, hora:p.hora, n:p.n, reemplazo:!!p.reemp,
         operador:d.operador.trim(), caex:d.caex, fecha:d.fecha, grupo:d.grupo, turno:d.turno, horIni:d.horIni, foto:p.foto||'', voz:!!p.voz, ton:p.voz?p.ton:'', audio:p.audio||''})})).json();
       p.estado='';
-      if(j.ok){ p.env=true; p.reemp=false; if(!p.voz) p.ton=j.ton; p.rev=!!j.revisar; }
+      if(j.ok){ p.env=(d.grupo===gEnv && d.turno===tEnv); p.reemp=!p.env; if(!p.voz) p.ton=j.ton; p.rev=!!j.revisar; }
       if(d===draft){ guardar(); pintarPes(); }
     }
   }catch(e){
@@ -1650,7 +1658,7 @@ setInterval(()=>{
   <button type="button" onclick="actualizarApp()" style="margin-top:8px;background:#0a7d2c;color:#fff;border:0;border-radius:8px;padding:9px 26px;font-size:16px;font-weight:bold">Actualizar</button>
 </div>
 <script>
-var APP_VERSION='2026-12-03c';
+var APP_VERSION='2026-12-03d';
 (function(){
   if(location.protocol.indexOf('http')!==0 || location.hostname.indexOf('github.io')<0) return; // solo en la app del enlace
   var mostrado=false;
