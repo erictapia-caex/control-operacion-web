@@ -281,7 +281,7 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;
 .rtot{display:flex;justify-content:space-around;background:#0e1115;border:2px solid var(--am);border-radius:12px;padding:12px;margin-top:12px;text-align:center}
 .rtot b{display:block;font-size:24px;color:var(--am)}.rtot small{color:var(--sub);font-size:12px}
 .rficha{width:100%;margin-top:10px;background:#2b333d;color:var(--txt);padding:11px;font-weight:600}
-.eliminar{width:100%;background:transparent;border:2px solid var(--err);color:#ff9a9d;font-weight:800;font-size:16px;padding:14px;margin-top:12px}
+.eliminar{display:block;width:auto;background:transparent;border:1px solid var(--err);color:#ff9a9d;font-weight:700;font-size:12px;padding:6px 10px;margin:10px 0 0 0;border-radius:8px}
 .chips.bloqueado{opacity:.55;pointer-events:none}
 </style>
 </head>
@@ -409,7 +409,6 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;
   <button class="enviar" onclick="enviarTurno()">🔒 Cerrar turno y enviar</button>
   <div id="pend" class="pend"></div>
   <button class="eliminar" onclick="borrarTurnoEnCurso()">🗑 Borrar turno en curso</button>
-  <div class="dur" style="text-align:center;margin-top:4px">Para cuando se apretó algo por error. No queda nada guardado.</div>
   </div>
 
   <div id="vHist" hidden>
@@ -1680,7 +1679,7 @@ setInterval(()=>{
   <button type="button" onclick="actualizarApp()" style="margin-top:8px;background:#0a7d2c;color:#fff;border:0;border-radius:8px;padding:9px 26px;font-size:16px;font-weight:bold">Actualizar</button>
 </div>
 <script>
-var APP_VERSION='2026-12-03j';
+var APP_VERSION='2026-12-03k';
 (function(){
   if(location.protocol.indexOf('http')!==0 || location.hostname.indexOf('github.io')<0) return; // solo en la app del enlace
   var mostrado=false;
