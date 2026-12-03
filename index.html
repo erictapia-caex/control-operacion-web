@@ -407,7 +407,6 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;
 
   <button class="enviar" onclick="enviarTurno()">🔒 Cerrar turno y enviar</button>
   <div id="pend" class="pend"></div>
-  <button class="eliminar" onclick="eliminarDatos()">🗑 Eliminar datos</button>
   </div>
 
   <div id="vHist" hidden>
@@ -1412,21 +1411,15 @@ async function borrarSeleccion(){
     elim=false; aviso(j.borrados+' registro(s) borrado(s) ✔'); cargarHist();
   }catch(e){ alert('No se pudo conectar. Intenta de nuevo con señal.'); }
 }
-/* ====== Botón "Eliminar datos": borra el turno en curso (si alguien apretó algo por error) ====== */
-async function eliminarDatos(){
+/* ====== Botón "Eliminar datos": borra solo nombre del operador, fecha, grupo y turno
+   (no toca CAEX, horómetros, horas, vueltas ni tonelaje) ====== */
+function eliminarDatos(){
   const d=draft;
-  const hay=d.operador||d.caex||d.horIni||d.horFin||d.grupo||d.turno||d.horaInicio||d.colIni||d.colFin||d.horaFin||d.checklist||(d.pesometros||[]).length||(d.detenciones||[]).length;
-  if(!hay) return aviso('No hay datos para eliminar');
-  if(!confirm('¿Eliminar TODOS los datos de este turno?\n\nSe borra lo que está en la pantalla y las vueltas que ya se enviaron en vivo.\nNo se puede recuperar.')) return;
-  const vids=[...(d.quitarVids||[]), ...(d.pesometros||[]).filter(p=>p.env&&p.vid).map(p=>p.vid)];
-  const tid=d.tid, caex=d.caex;
-  clearTimeout(tEstado);
-  /* Las horas en vivo de ese turno se vacían en la hoja (sin CAEX ya no aparecen en En vivo); sin señal se manda sola después */
-  if(tid){ const pend=(await kvGet('estadoPend'))||{}; pend[tid]={accion:'estado', tid, ts:Date.now(), caex:'', operador:'', fecha:'', grupo:'', turno:'', checklist:false, horaInicio:'', colIni:'', colFin:'', horaFin:'', detenciones:[]}; await kvSet('estadoPend',pend); }
-  if(d.horaInicio && caex) gpsCerrarTurno(caex);
-  draft=nuevo(); draft.quitarVids=vids; calMes=null; await kvSet('draft',draft); pintar(); scrollTo(0,0);
-  aviso('Datos eliminados ✔');
-  enviarVueltas(); enviarEstados();
+  if(!d.operador && !d.grupo && !d.turno && !d.fecha) return aviso('No hay datos para eliminar');
+  if(!confirm('¿Borrar nombre del operador, fecha, grupo y turno?\n\nNo se borran el CAEX, los horómetros, las horas, las vueltas ni el tonelaje.')) return;
+  d.operador=''; d.fecha=''; d.grupo=''; d.turno=''; d.bloq=false; calMes=null;
+  guardar(); pintar(); operador.focus();
+  aviso('Datos borrados ✔ Vuelve a llenarlos');
 }
 function borrarTodo(){ if(!confirm('¿Borrar TODO lo registrado en este turno? No se puede recuperar.')) return; draft=nuevo(); guardar(); pintar(); }
 
@@ -1676,7 +1669,7 @@ setInterval(()=>{
   <button type="button" onclick="actualizarApp()" style="margin-top:8px;background:#0a7d2c;color:#fff;border:0;border-radius:8px;padding:9px 26px;font-size:16px;font-weight:bold">Actualizar</button>
 </div>
 <script>
-var APP_VERSION='2026-12-03e';
+var APP_VERSION='2026-12-03f';
 (function(){
   if(location.protocol.indexOf('http')!==0 || location.hostname.indexOf('github.io')<0) return; // solo en la app del enlace
   var mostrado=false;
