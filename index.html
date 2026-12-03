@@ -408,6 +408,8 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;
 
   <button class="enviar" onclick="enviarTurno()">🔒 Cerrar turno y enviar</button>
   <div id="pend" class="pend"></div>
+  <button class="eliminar" onclick="borrarTurnoEnCurso()">🗑 Borrar turno en curso</button>
+  <div class="dur" style="text-align:center;margin-top:4px">Para cuando se apretó algo por error. No queda nada guardado.</div>
   </div>
 
   <div id="vHist" hidden>
@@ -1425,6 +1427,28 @@ async function borrarSeleccion(){
     elim=false; aviso(j.borrados+' registro(s) borrado(s) ✔'); cargarHist();
   }catch(e){ alert('No se pudo conectar. Intenta de nuevo con señal.'); }
 }
+/* ====== "Borrar turno en curso": deja la pantalla en blanco y borra lo que se haya enviado en vivo de este turno.
+   Sin vueltas registradas lo puede hacer el operador; con vueltas pide la clave. ====== */
+async function borrarTurnoEnCurso(){
+  const d=draft;
+  const hay=d.operador||d.caex||d.horIni||d.horFin||d.grupo||d.turno||d.horaInicio||d.colIni||d.colFin||d.horaFin||d.checklist||(d.pesometros||[]).length||(d.detenciones||[]).length;
+  if(!hay) return aviso('No hay nada que borrar');
+  const nv=(d.pesometros||[]).filter(tiene).length;
+  if(nv){
+    const k=prompt('Este turno ya tiene '+nv+' vuelta(s) registrada(s).\nIngresa la clave para borrarlo:'); if(k===null) return;
+    if(k.trim()!==CLAVE_BORRAR) return alert('Clave incorrecta.');
+  }
+  if(!confirm('¿Borrar TODO el turno en curso?\n\nLa pantalla queda en blanco y no queda nada guardado en la hoja ni en el Historial.')) return;
+  const vids=[...(d.quitarVids||[]), ...(d.pesometros||[]).filter(p=>p.env&&p.vid).map(p=>p.vid)];
+  const tid=d.tid, caex=d.caex;
+  clearTimeout(tEstado);
+  /* las horas en vivo de este turno se vacían en la hoja (sin CAEX ya no aparecen en En vivo); sin señal se manda sola después */
+  if(tid){ const pend=(await kvGet('estadoPend'))||{}; pend[tid]={accion:'estado', tid, ts:Date.now(), caex:'', operador:'', fecha:'', grupo:'', turno:'', checklist:false, horaInicio:'', colIni:'', colFin:'', horaFin:'', detenciones:[]}; await kvSet('estadoPend',pend); }
+  if(d.horaInicio && caex) gpsCerrarTurno(caex);
+  draft=nuevo(); draft.quitarVids=vids; calMes=null; await kvSet('draft',draft); pintar(); scrollTo(0,0);
+  aviso('Turno borrado ✔');
+  enviarVueltas(); enviarEstados();
+}
 function borrarTodo(){ if(!confirm('¿Borrar TODO lo registrado en este turno? No se puede recuperar.')) return; draft=nuevo(); guardar(); pintar(); }
 
 /* ====== Lista de CAEX ====== */
@@ -1673,7 +1697,7 @@ setInterval(()=>{
   <button type="button" onclick="actualizarApp()" style="margin-top:8px;background:#0a7d2c;color:#fff;border:0;border-radius:8px;padding:9px 26px;font-size:16px;font-weight:bold">Actualizar</button>
 </div>
 <script>
-var APP_VERSION='2026-12-03g';
+var APP_VERSION='2026-12-03h';
 (function(){
   if(location.protocol.indexOf('http')!==0 || location.hostname.indexOf('github.io')<0) return; // solo en la app del enlace
   var mostrado=false;
