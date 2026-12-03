@@ -283,6 +283,10 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;
 .rficha{width:100%;margin-top:10px;background:#2b333d;color:var(--txt);padding:11px;font-weight:600}
 .eliminar{display:block;width:auto;background:transparent;border:1px solid var(--err);color:#ff9a9d;font-weight:700;font-size:12px;padding:6px 10px;margin:10px 0 0 0;border-radius:8px}
 .chips.bloqueado{opacity:.55;pointer-events:none}
+.confini{background:#12161b;border:2px solid var(--am);border-radius:12px;padding:12px;margin:-4px 0 10px;text-align:center}
+.confini .t{font-weight:800;font-size:16px;margin-bottom:10px}
+.confini button{width:44%;margin:0 2%;padding:12px;font-size:17px;font-weight:800;border-radius:10px}
+.confini .si{background:var(--ok);color:#06210f}.confini .no{background:#3a434e;color:#fff}
 </style>
 </head>
 <body>
@@ -488,7 +492,7 @@ function guardar(){ kvSet('draft', draft); draft.guardadoA=ahora(); marcaGuardad
 let tEstado;
 function programarEstado(){ clearTimeout(tEstado); tEstado=setTimeout(prepararEstado,2500); }
 async function prepararEstado(){
-  if(!draft || !draft.caex || !(draft.horaInicio || draft.checklist)) return;
+  if(!draft || !draft.caex || !draft.horaInicio) return;   /* nada llega a En vivo antes de confirmar el inicio de turno */
   if(!draft.tid){ draft.tid=Date.now()+'-'+Math.random().toString(36).slice(2,7); kvSet('draft',draft); }
   const e={accion:'estado', tid:draft.tid, ts:Date.now(), caex:draft.caex, operador:(draft.operador||'').trim(), fecha:draft.fecha, grupo:draft.grupo, turno:draft.turno,
     checklist:!!draft.checklist, horaInicio:draft.horaInicio, colIni:draft.colIni, colFin:draft.colFin, horaFin:draft.horaFin,
@@ -528,7 +532,7 @@ function pintar(){
   turnos.innerHTML = ['Día','Noche'].map(t=>`<button class="chip ${draft.turno===t?'sel':''}" onclick="cambiarTurnoDato('turno','${t}')">${t==='Día'?'☀️':'🌙'} ${t}</button>`).join('');
   imgCheck.hidden = !draft.checklist; if(draft.checklist) imgCheck.src = draft.checklist;
   txtCheck.textContent = draft.checklist ? 'Cambiar foto' : 'Subir foto del checklist';
-  relojes.innerHTML = HORAS.map(h=>relojHTML(h.k,h.t,`marcar('${h.k}')`)).join('');
+  relojes.innerHTML = HORAS.map(h=>relojHTML(h.k,h.t,`marcar('${h.k}')`)+(h.k==='horaInicio'&&pideInicio&&!draft.horaInicio?'<div class="confini"><div class="t">¿Seguro que va a iniciar turno?</div><button class="si" onclick="confirmarInicio(true)">Sí</button><button class="no" onclick="confirmarInicio(false)">No</button></div>':'')).join('');
   relojFin.innerHTML = (draft.finBloq
     ? botonHora('Hora final de turno', draft.horaFin, '', true)
     : relojHTML('horaFin','Hora final de turno',"marcar('horaFin')"))
@@ -575,7 +579,16 @@ function marcar(k){
     if(!confirm('Al marcar la hora final ya no se podrá cambiar la hora final.\n(El horómetro final sí se puede corregir con el teclado antes de enviar.)\n\n¿Aceptar?')) return;
     draft.horaFin=ahora(); draft.finBloq=true; guardar(); pintar(); return;
   }
-  if(draft[k]) return aviso('Esa hora ya está marcada y no se puede cambiar.'); draft[k]=ahora(); guardar(); pintar(); }
+  if(draft[k]) return aviso('Esa hora ya está marcada y no se puede cambiar.');
+  /* Inicio de turno: solo con todos los datos llenos y después de confirmar (así no se envía nada por un toque accidental) */
+  if(k==='horaInicio'){
+    const f=faltaVuelta(); if(!draft.checklist) f.push('Foto del checklist');
+    if(f.length) return alert('⚠️ Para iniciar el turno primero completa:\n\n• '+f.join('\n• '));
+    pideInicio=true; pintar(); return;
+  }
+  draft[k]=ahora(); guardar(); pintar(); }
+var pideInicio=false;
+function confirmarInicio(si){ pideInicio=false; if(si && !draft.horaInicio){ draft.horaInicio=ahora(); guardar(); aviso('Turno iniciado ✔'); } pintar(); }
 function marcarDet(i,c){ const d=draft.detenciones[i]; if(d[c]) return aviso('Esa hora ya está marcada y no se puede cambiar.'); d[c]=ahora(); guardar(); pintar(); }
 function tipoDet(i,t){ draft.detenciones[i].tipo=t; guardar(); pintar(); }
 function agregarDet(){ draft.detenciones.push({tipo:'',inicio:'',fin:''}); guardar(); pintar(); }
@@ -1682,7 +1695,7 @@ setInterval(()=>{
   <button type="button" onclick="actualizarApp()" style="margin-top:8px;background:#0a7d2c;color:#fff;border:0;border-radius:8px;padding:9px 26px;font-size:16px;font-weight:bold">Actualizar</button>
 </div>
 <script>
-var APP_VERSION='2026-12-03m';
+var APP_VERSION='2026-12-03n';
 (function(){
   if(location.protocol.indexOf('http')!==0 || location.hostname.indexOf('github.io')<0) return; // solo en la app del enlace
   var mostrado=false;
