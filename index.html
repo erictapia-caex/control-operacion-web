@@ -572,6 +572,7 @@ function hm(m){ return Math.floor(m/60)+':'+p2(m%60)+' hrs'; }
 
 /* ====== Acciones ====== */
 function marcar(k){
+  if(k!=='horaInicio' && !draft.horaInicio) return alert('⚠️ Primero inicia el turno: aprieta HORA INICIO DE TURNO y responde Sí.');
   if(k==='horaFin'){
     if(draft.finBloq) return aviso('La hora final ya está marcada y no se puede cambiar.');
     if(draft.horFin===''||draft.horFin==null) return alert('⚠️ Escribe primero el horómetro final.');
@@ -589,7 +590,7 @@ function marcar(k){
   draft[k]=ahora(); guardar(); pintar(); }
 var pideInicio=false;
 function confirmarInicio(si){ pideInicio=false; if(si && !draft.horaInicio){ draft.horaInicio=ahora(); guardar(); aviso('Turno iniciado ✔'); } pintar(); }
-function marcarDet(i,c){ const d=draft.detenciones[i]; if(d[c]) return aviso('Esa hora ya está marcada y no se puede cambiar.'); d[c]=ahora(); guardar(); pintar(); }
+function marcarDet(i,c){ if(!draft.horaInicio) return alert('⚠️ Primero inicia el turno: aprieta HORA INICIO DE TURNO y responde Sí.'); const d=draft.detenciones[i]; if(d[c]) return aviso('Esa hora ya está marcada y no se puede cambiar.'); d[c]=ahora(); guardar(); pintar(); }
 function tipoDet(i,t){ draft.detenciones[i].tipo=t; guardar(); pintar(); }
 function agregarDet(){ draft.detenciones.push({tipo:'',inicio:'',fin:''}); guardar(); pintar(); }
 /* Datos que debe tener cada vuelta para saber de qué CAEX y operador es */
@@ -691,6 +692,7 @@ async function tonelaje(){
   if(ocupadoVoz) return;
   const f=faltaVuelta();
   if(f.length) return alert('⚠️ Antes de registrar el tonelaje completa:\n\n• '+f.join('\n• '));
+  if(!draft.horaInicio) return alert('⚠️ Primero inicia el turno: aprieta HORA INICIO DE TURNO y responde Sí.');
   ocupadoVoz=true; ecoVoz.hidden=true; confVoz.hidden=true;
   let repetir=false;
   try{
@@ -1695,7 +1697,7 @@ setInterval(()=>{
   <button type="button" onclick="actualizarApp()" style="margin-top:8px;background:#0a7d2c;color:#fff;border:0;border-radius:8px;padding:9px 26px;font-size:16px;font-weight:bold">Actualizar</button>
 </div>
 <script>
-var APP_VERSION='2026-12-03n';
+var APP_VERSION='2026-12-03o';
 (function(){
   if(location.protocol.indexOf('http')!==0 || location.hostname.indexOf('github.io')<0) return; // solo en la app del enlace
   var mostrado=false;
