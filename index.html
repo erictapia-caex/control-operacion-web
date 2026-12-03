@@ -264,6 +264,23 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;
 .gpsbar button{padding:8px 12px;border-radius:10px;border:0;font-weight:800}
 .gpsbar.on{border-color:var(--ok)}.gpsbar.on button{background:var(--ok);color:#111}
 .gpsbar.off button{background:#555;color:#fff}
+.histbar button.edb{grid-column:1/-1;background:var(--am);color:#111;font-weight:800}
+.histbar button.edb.on{background:var(--err);color:#fff}
+.dia{background:#12161b;border:1px solid var(--line);border-left:4px solid var(--am);border-radius:12px;padding:12px;margin-bottom:12px}
+.diacab{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.diacab b{font-size:15px}.diacab small{display:block;color:var(--sub);font-size:12px;font-weight:600}
+.rnum{display:flex;gap:14px;text-align:right}.rnum span{font-weight:900;font-size:18px;color:var(--am)}.rnum small{display:block;color:var(--sub);font-size:11px;font-weight:600}
+.rcaex{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rcaex button{background:#1f252d;border:2px solid var(--am);color:var(--txt);border-radius:12px;padding:10px 6px;text-align:center}
+.rcaex button b{display:block;font-size:22px;color:var(--am)}.rcaex button small{display:block;color:var(--sub);font-size:12px;margin-top:2px}
+.rcab{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px}
+.rcab h3{margin:0;font-size:20px;color:var(--am)}.rcab small{display:block;color:var(--sub);font-size:13px;font-weight:600;margin-top:3px}
+.xbtn{background:var(--err);color:#fff;font-weight:900;font-size:20px;width:44px;height:44px;border-radius:10px;flex:none;padding:0}
+.rop{background:#12161b;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:15px}.rop b{color:var(--am)}
+.rvtab{width:100%;border-collapse:collapse;font-size:15px}.rvtab td{padding:8px 6px;border-bottom:1px solid var(--line)}.rvtab td:last-child{text-align:right;font-weight:800}
+.rtot{display:flex;justify-content:space-around;background:#0e1115;border:2px solid var(--am);border-radius:12px;padding:12px;margin-top:12px;text-align:center}
+.rtot b{display:block;font-size:24px;color:var(--am)}.rtot small{color:var(--sub);font-size:12px}
+.rficha{width:100%;margin-top:10px;background:#2b333d;color:var(--txt);padding:11px;font-weight:600}
 </style>
 </head>
 <body>
@@ -405,6 +422,7 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;
       <button id="btnImpr" onclick="modoImprimir()">🖨️ Imprimir</button>
       <button id="btnEnv" class="env" onclick="modoEnviar()">📤 Enviar</button>
       <button id="btnElim" onclick="modoEliminar()">🗑 Eliminar</button>
+      <button id="btnEdit" class="edb" onclick="modoEditar()">✏️ Editar turnos</button>
     </div>
     <div id="histInfo" class="dur"></div>
     <div id="histCuenta" class="cuenta"></div>
@@ -427,6 +445,7 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;
   <div id="edCont"></div>
   <div class="histbar" style="margin-top:14px"><button style="background:var(--ok);color:#06210f;font-weight:800" onclick="guardarEdicion()">💾 Guardar cambios</button><button onclick="cerrarEdit()">Cancelar</button></div>
 </div></div>
+<div id="modalRes" class="modal" onclick="if(event.target===this)cerrarRes()"><div class="caja" id="resCont"></div></div>
 <div id="toast" class="toast"></div>
 <div id="impresion"></div>
 <input id="archivo" type="file" accept="image/*" capture="environment" hidden>
@@ -891,7 +910,7 @@ async function mostrarPend(){
   avisoPend.textContent = n ? `⏳ ${n} turno(s) guardado(s) esperando señal para enviarse.` : '';
 }
 const CLAVE_BORRAR = '1908';
-let histDatos=[], elim=false, impr=false, envm=false;
+let histDatos=[], elim=false, impr=false, envm=false, edm=false;
 async function cargarHist(manual){
   if(navigator.onLine && API.startsWith('http')){
     try{
@@ -1137,13 +1156,18 @@ function mostrarHist(){
   const lista = (modoF==='caex' && !fc) ? [] : histDatos.filter(x=>(!fc||String(x.caex)===fc)&&(!ff||String(x.fecha)===ff));
   histCuenta.textContent = (modoF==='caex' && !fc) ? 'Elige un CAEX para ver sus turnos.' :
     lista.length+(lista.length===1?' turno':' turnos')+' · '+(fc?'CAEX '+fc:'todos los CAEX')+' · '+(ff?fF(ff):'todas las fechas');
-  resumenTurnos(lista, modoF==='caex' && !fc);
   const sel_ = elim||impr||envm;
-  historial.innerHTML = lista.length ? lista.map(x=>`<label class="hist" ${sel_?'':`onclick="verTurno('${x.id}')"`}><div class="izq">${sel_?`<input type="checkbox" class="chk" value="${x.id}" onchange="contarSel()">`:''}<div>${fF(x.fecha)} · ${x.grupo?esc(x.grupo)+' · ':''}${x.turno||''}<small>CAEX ${x.caex}${x.operador?' · '+esc(x.operador):''} · ${x.vueltas||0} vuelta(s)${x.horas!==''&&x.horas!=null?' · '+x.horas+' h':''}</small></div></div>
-    <div class="der"><b>${x.total||0} t${sel_?'':'<span class="ver">Ver ›</span>'}</b>${sel_?'':`<button class="editar" onclick="event.preventDefault();event.stopPropagation();editarTurno('${x.id}')">✏️ Editar</button>`}</div></label>`).join('') : ((modoF==='caex'&&!fCaex.value)?'':histDatos.length?'No hay turnos con ese filtro.':'Aún no hay turnos enviados.');
+  histResumen.innerHTML='';
+  if(!sel_ && !edm){
+    historial.innerHTML = lista.length ? diasHTML(lista) : ((modoF==='caex'&&!fCaex.value)?'':histDatos.length?'No hay turnos con ese filtro.':'Aún no hay turnos enviados.');
+  } else {
+  historial.innerHTML = (edm&&lista.length?'<p class="dur">Toca el turno que quieres editar.</p>':'')+(lista.length ? lista.map(x=>`<label class="hist" ${sel_?'':`onclick="editarTurno('${x.id}')"`}><div class="izq">${sel_?`<input type="checkbox" class="chk" value="${x.id}" onchange="contarSel()">`:''}<div>${fF(x.fecha)} · ${x.grupo?esc(x.grupo)+' · ':''}${x.turno||''}<small>CAEX ${x.caex}${x.operador?' · '+esc(x.operador):''} · ${x.vueltas||0} vuelta(s)${x.horas!==''&&x.horas!=null?' · '+x.horas+' h':''}</small></div></div>
+    <div class="der"><b>${x.total||0} t</b>${sel_?'':`<button class="editar" onclick="event.preventDefault();event.stopPropagation();editarTurno('${x.id}')">✏️ Editar</button>`}</div></label>`).join('') : ((modoF==='caex'&&!fCaex.value)?'':histDatos.length?'No hay turnos con ese filtro.':'Aún no hay turnos enviados.'));
+  }
   btnBorrarSel.hidden=!elim; btnElim.classList.toggle('on',elim); btnElim.textContent = elim?'✕ Cancelar':'🗑 Eliminar';
   btnImprSel.hidden=!impr; btnPdfSel.hidden=!impr; btnImpr.classList.toggle('on',impr); btnImpr.textContent = impr?'✕ Cancelar':'🖨️ Imprimir';
   boxEnv.hidden=!envm; btnEnv.classList.toggle('on',envm); btnEnv.textContent = envm?'✕ Cancelar':'📤 Enviar';
+  btnEdit.classList.toggle('on',edm); btnEdit.textContent = edm?'✕ Terminar de editar':'✏️ Editar turnos';
   contarSel();
 }
 /* Resumen por turno: fecha · Día/Noche · grupo → total vueltas y toneladas de todos los CAEX */
@@ -1156,9 +1180,46 @@ function resumenTurnos(lista, vacio){
   const rs=Object.values(g).sort((a,b)=>orden(b).localeCompare(orden(a))).slice(0,12);
   histResumen.innerHTML='<div class="rtit">📊 Totales por turno</div>'+rs.map(r=>`<div class="rturno"><div><b>${fF(r.fecha)} · ${sinTilde(r.turno)==='noche'?'🌙':'☀️'} ${esc(r.turno)}${r.grupo?' · '+esc(r.grupo):''}</b><small>${r.caex.size} CAEX · ${r.ops.size} operador(es)</small></div><div class="rnum"><span>${r.v}<small>vueltas</small></span><span>${(Math.round(r.t*10)/10).toLocaleString('es-CL')}<small>toneladas</small></span></div></div>`).join('');
 }
-function modoEliminar(){ elim=!elim; impr=false; envm=false; mostrarHist(); }
-function modoEnviar(){ envm=!envm; elim=false; impr=false; mostrarHist(); if(envm) aviso('Marca los turnos que quieres enviar ✔'); }
-function modoImprimir(){ impr=!impr; elim=false; envm=false; mostrarHist(); if(impr) aviso('Elige la fecha en el 📅 y marca los turnos ✔'); }
+function modoEliminar(){ elim=!elim; impr=false; envm=false; edm=false; mostrarHist(); }
+function modoEditar(){ edm=!edm; elim=false; impr=false; envm=false; mostrarHist(); if(edm) aviso('Elige el turno que quieres editar ✔'); }
+/* ====== Historial por día y turno → camiones → vueltas de cada camión ====== */
+let diasG={};
+function diasHTML(lista){
+  diasG={};
+  lista.forEach(x=>{ const k=x.fecha+'|'+(x.turno||''); const r=diasG[k]=diasG[k]||{k,fecha:x.fecha,turno:x.turno||'',gs:new Set(),v:0,t:0,caex:{},ts:[]};
+    if(x.grupo) r.gs.add(String(x.grupo)); r.grupo=[...r.gs].sort().join(' / '); r.v+=Number(x.vueltas)||0; r.t+=Number(x.total)||0; r.ts.push(x);
+    const c=String(x.caex); const rc=r.caex[c]=r.caex[c]||{v:0,t:0}; rc.v+=Number(x.vueltas)||0; rc.t+=Number(x.total)||0; });
+  const orden=r=>String(r.fecha)+(sinTilde(r.turno)==='noche'?'2':'1');
+  const ton=n=>(Math.round(n*10)/10).toLocaleString('es-CL');
+  return Object.values(diasG).sort((a,b)=>orden(b).localeCompare(orden(a))).map(r=>{
+    const cs=Object.keys(r.caex).sort();
+    return `<div class="dia"><div class="diacab"><div><b>📅 ${fF(r.fecha)} · ${sinTilde(r.turno)==='noche'?'🌙':'☀️'} ${esc(r.turno)}${r.grupo?' · '+esc(r.grupo):''}</b><small>${cs.length} CAEX trabajaron · toca un camión</small></div>
+      <div class="rnum"><span>${r.v}<small>vueltas</small></span><span>${ton(r.t)}<small>toneladas</small></span></div></div>
+      <div class="rcaex">${cs.map(c=>`<button onclick="verCaexDia('${esc(r.k)}','${esc(c)}')"><b>${esc(c)}</b><small>${r.caex[c].v} vueltas · ${ton(r.caex[c].t)} t</small></button>`).join('')}</div></div>`;
+  }).join('');
+}
+function verCaexDia(k,c){
+  const r=diasG[k]; if(!r) return;
+  const ts=r.ts.filter(x=>String(x.caex)===String(c));
+  const ops=[...new Set(ts.map(x=>x.operador).filter(Boolean))];
+  const ton=n=>(Math.round(n*10)/10).toLocaleString('es-CL');
+  let h=`<div class="rcab"><div><h3>🚚 CAEX ${esc(c)}</h3><small>${fF(r.fecha)} · ${sinTilde(r.turno)==='noche'?'🌙':'☀️'} Turno ${esc(r.turno)}${r.grupo?' · '+esc(r.grupo):''}</small></div><button class="xbtn" onclick="cerrarRes()">✕</button></div>
+    <div class="rop">👷 Operador: <b>${ops.length?ops.map(esc).join(' / '):'—'}</b></div>`;
+  let tv=0, tt=0, falta=false;
+  ts.forEach(x=>{
+    tv+=Number(x.vueltas)||0; tt+=Number(x.total)||0;
+    if(ts.length>1) h+=`<div class="rop" style="margin-top:8px">Turno de <b>${esc(x.operador||'—')}</b></div>`;
+    if(!x.pesometros) falta=true;
+    else h+= x.pesometros.length ? '<table class="rvtab">'+x.pesometros.map((p,i)=>`<tr><td>Vuelta ${esc(p.n||i+1)}${p.revisar?' ⚠️':''}</td><td>${vac(p.ton)?'pendiente':esc(p.ton)+' t'}</td></tr>`).join('')+'</table>' : '<p class="dur">Sin vueltas registradas.</p>';
+    h+=`<button class="rficha" onclick="cerrarRes();verTurno('${esc(x.id)}')">📄 Ver ficha completa${ts.length>1?' de '+esc(x.operador||''):''}</button>`;
+  });
+  if(falta) h+='<p class="dur">Para ver cada vuelta, cierra con la ✕ y toca 🔄 Actualizar con señal.</p>';
+  h+=`<div class="rtot"><div><b>${tv}</b><small>total de vueltas</small></div><div><b>${ton(tt)}</b><small>total de toneladas</small></div></div>`;
+  resCont.innerHTML=h; modalRes.style.display='flex'; resCont.scrollTop=0;
+}
+function cerrarRes(){ modalRes.style.display='none'; }
+function modoEnviar(){ envm=!envm; elim=false; impr=false; edm=false; mostrarHist(); if(envm) aviso('Marca los turnos que quieres enviar ✔'); }
+function modoImprimir(){ impr=!impr; elim=false; envm=false; edm=false; mostrarHist(); if(impr) aviso('Elige la fecha en el 📅 y marca los turnos ✔'); }
 function contarSel(){ const n=document.querySelectorAll('.chk:checked').length;
   [[btnBorrarSel,'Borrar seleccionados'],[btnImprSel,'🖨️ Imprimir seleccionados'],[btnPdfSel,'📄 Exportar a PDF'],[btnWsp,'WhatsApp'],[btnMail,'✉️ Correo']].forEach(([b,t])=>{ b.textContent=t+' ('+n+')'; b.disabled=!n; b.style.opacity=n?1:.5; }); }
 
@@ -1589,7 +1650,7 @@ setInterval(()=>{
   <button type="button" onclick="actualizarApp()" style="margin-top:8px;background:#0a7d2c;color:#fff;border:0;border-radius:8px;padding:9px 26px;font-size:16px;font-weight:bold">Actualizar</button>
 </div>
 <script>
-var APP_VERSION='2026-12-03b';
+var APP_VERSION='2026-12-03c';
 (function(){
   if(location.protocol.indexOf('http')!==0 || location.hostname.indexOf('github.io')<0) return; // solo en la app del enlace
   var mostrado=false;
