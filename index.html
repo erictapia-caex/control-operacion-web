@@ -758,6 +758,7 @@ async function enviarVueltas(){
       if(j.ok){ d.quitarVids=d.quitarVids.filter(v=>!vids.includes(v)); if(d===draft) guardar(); }
     }
     for(const p of d.pesometros.slice()){
+      if(d.borrado) break;
       if(!tiene(p) || p.env || !p.vid) continue;
       if(!navigator.onLine) break;
       p.estado='enviando'; if(d===draft) pintarPes();
@@ -766,12 +767,15 @@ async function enviarVueltas(){
         operador:d.operador.trim(), caex:d.caex, fecha:d.fecha, grupo:d.grupo, turno:d.turno, horIni:d.horIni, foto:p.foto||'', voz:!!p.voz, ton:p.voz?p.ton:'', audio:p.audio||''})})).json();
       p.estado='';
       if(j.ok){ p.env=(d.grupo===gEnv && d.turno===tEnv); p.reemp=!p.env; if(!p.voz) p.ton=j.ton; p.rev=!!j.revisar; }
+      /* si el turno se borró mientras esta vuelta viajaba, se manda a quitar de la hoja */
+      if(j.ok && d.borrado && d!==draft){ draft.quitarVids=(draft.quitarVids||[]).concat(p.vid); kvSet('draft',draft); }
       if(d===draft){ guardar(); pintarPes(); }
     }
   }catch(e){
     d.pesometros.forEach(p=>{ if(p.estado==='enviando') p.estado=''; });
   }finally{
     enviandoV=false; if(d===draft) pintarPes();
+    if(d!==draft && (draft.quitarVids||[]).length) setTimeout(enviarVueltas,500);
   }
 }
 operador.oninput = ()=>{ draft.operador=operador.value; guardar(); };
@@ -1421,7 +1425,8 @@ async function borrarTurnoEnCurso(){
     if(k.trim()!==CLAVE_BORRAR) return alert('Clave incorrecta.');
   }
   if(!confirm('¿Borrar TODO el turno en curso?\n\nLa pantalla queda en blanco y no queda nada guardado en la hoja ni en el Historial.')) return;
-  const vids=[...(d.quitarVids||[]), ...(d.pesometros||[]).filter(p=>p.env&&p.vid).map(p=>p.vid)];
+  const vids=[...(d.quitarVids||[]), ...(d.pesometros||[]).filter(p=>p.vid).map(p=>p.vid)];
+  d.borrado=true;
   const tid=d.tid, caex=d.caex;
   clearTimeout(tEstado);
   /* las horas en vivo de este turno se vacían en la hoja (sin CAEX ya no aparecen en En vivo); sin señal se manda sola después */
@@ -1679,7 +1684,7 @@ setInterval(()=>{
   <button type="button" onclick="actualizarApp()" style="margin-top:8px;background:#0a7d2c;color:#fff;border:0;border-radius:8px;padding:9px 26px;font-size:16px;font-weight:bold">Actualizar</button>
 </div>
 <script>
-var APP_VERSION='2026-12-03k';
+var APP_VERSION='2026-12-03l';
 (function(){
   if(location.protocol.indexOf('http')!==0 || location.hostname.indexOf('github.io')<0) return; // solo en la app del enlace
   var mostrado=false;
