@@ -418,7 +418,7 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;
   <section>
     <h2>🔎 Ver turnos</h2>
     <div class="chips" id="modosF"></div>
-    <div id="boxFecha" hidden><label>Elige la fecha</label><input id="fFecha" type="date" onchange="mostrarHist()"></div>
+    <div id="boxFecha" hidden><div class="edgrid"><div><label>Desde</label><input id="fFecha" type="date" onchange="mostrarHist()"></div><div><label>Hasta</label><input id="fHasta" type="date" onchange="mostrarHist()"></div></div></div>
     <div id="boxCaex" hidden><label>Elige el CAEX</label><select id="fCaex" onchange="mostrarHist()"></select></div>
   </section>
   <section>
@@ -1172,16 +1172,20 @@ async function limpiarVivo(){
     aviso((j.borradas||0)+' vuelta(s) borrada(s) ✔'); cargarVivo();
   }catch(e){ alert('No se pudo conectar. Intenta de nuevo con señal.'); }
 }
-function elegirModo(m){ modoF=m; if(m==='fecha' && !fFecha.value) fFecha.value=hoy(); mostrarHist(); }
+function elegirModo(m){ modoF=m; if(m==='fecha'){ if(!fFecha.value) fFecha.value=hoy(); if(!fHasta.value) fHasta.value=fFecha.value; } mostrarHist(); }
 function mostrarHist(){
-  modosF.innerHTML=[['todo','📋 Todo'],['fecha','📅 Por fecha'],['caex','🚚 Por CAEX']].map(([k,t])=>`<button class="chip ${modoF===k?'sel':''}" onclick="elegirModo('${k}')">${t}</button>`).join('');
+  modosF.innerHTML=[['todo','📋 Todo'],['fecha','📅 Por fechas'],['caex','🚚 Por CAEX']].map(([k,t])=>`<button class="chip ${modoF===k?'sel':''}" onclick="elegirModo('${k}')">${t}</button>`).join('');
   boxFecha.hidden = modoF!=='fecha'; boxCaex.hidden = modoF!=='caex';
   const sel=fCaex.value, cs=[...new Set([...(caexLista||[]),...histDatos.map(x=>String(x.caex))])].sort();
   fCaex.innerHTML='<option value="">Elige un CAEX…</option>'+cs.map(c=>`<option ${c===sel?'selected':''}>${c}</option>`).join('');
-  const fc = modoF==='caex' ? fCaex.value : '', ff = modoF==='fecha' ? fFecha.value : '';
-  const lista = (modoF==='caex' && !fc) ? [] : histDatos.filter(x=>(!fc||String(x.caex)===fc)&&(!ff||String(x.fecha)===ff));
+  const fc = modoF==='caex' ? fCaex.value : '';
+  /* rango de fechas Desde / Hasta (si vienen al revés, se dan vuelta) */
+  let ff = modoF==='fecha' ? (fFecha.value||'') : '', fh = modoF==='fecha' ? (fHasta.value||ff) : '';
+  if(ff && fh && ff>fh){ const t=ff; ff=fh; fh=t; }
+  if(!ff) ff=fh;
+  const lista = (modoF==='caex' && !fc) ? [] : histDatos.filter(x=>(!fc||String(x.caex)===fc)&&(!ff||(String(x.fecha)>=ff&&String(x.fecha)<=fh)));
   histCuenta.textContent = (modoF==='caex' && !fc) ? 'Elige un CAEX para ver sus turnos.' :
-    lista.length+(lista.length===1?' turno':' turnos')+' · '+(fc?'CAEX '+fc:'todos los CAEX')+' · '+(ff?fF(ff):'todas las fechas');
+    lista.length+(lista.length===1?' turno':' turnos')+' · '+(fc?'CAEX '+fc:'todos los CAEX')+' · '+(ff?(ff===fh?fF(ff):'del '+fF(ff)+' al '+fF(fh)):'todas las fechas');
   const sel_ = elim||impr||envm;
   histResumen.innerHTML='';
   if(!sel_ && !edm){
@@ -1697,7 +1701,7 @@ setInterval(()=>{
   <button type="button" onclick="actualizarApp()" style="margin-top:8px;background:#0a7d2c;color:#fff;border:0;border-radius:8px;padding:9px 26px;font-size:16px;font-weight:bold">Actualizar</button>
 </div>
 <script>
-var APP_VERSION='2026-12-03o';
+var APP_VERSION='2026-12-03p';
 (function(){
   if(location.protocol.indexOf('http')!==0 || location.hostname.indexOf('github.io')<0) return; // solo en la app del enlace
   var mostrado=false;
