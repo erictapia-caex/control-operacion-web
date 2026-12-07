@@ -474,6 +474,87 @@ const colaTodos = () => tx('cola','readonly',s=>s.getAll());
 const colaPut = v => tx('cola','readwrite',s=>s.put(v));
 const colaDel = id => tx('cola','readwrite',s=>s.delete(id));
 
+/* ====== Control de acceso: solo celulares aceptados por el supervisor ====== */
+const ACC_ANTIGUO = (async()=>{ try{ if(await kvGet('accNuevo')) return false; let ls=false; try{ ls=!!(localStorage.getItem('gpsPermisosVistos')||localStorage.getItem('gpsFinPend')); }catch(e){} return ls || !!(await kvGet('draft')) || !!(await kvGet('caex')) || !!(await kvGet('historial')); }catch(e){ return false; } })();
+const ACC_DEV = (async()=>{ let d=await kvGet('accDev'); if(!d){ d='OP-'+Date.now().toString(36).toUpperCase()+'-'+Math.random().toString(36).slice(2,8).toUpperCase(); await kvSet('accDev',d); } return d; })();
+const _fetchOrig = window.fetch.bind(window);
+window.fetch = async function(u, o){
+  if(typeof u==='string' && u.indexOf(API)===0){
+    const dev = await ACC_DEV;
+    if(o && typeof o.body==='string'){ try{ const b=JSON.parse(o.body); if(b && typeof b==='object' && !b.dev){ b.dev=dev; o=Object.assign({},o,{body:JSON.stringify(b)}); } }catch(e){} }
+    else u += (u.indexOf('?')<0?'?':'&')+'dev='+encodeURIComponent(dev);
+    const r = await _fetchOrig(u, o);
+    r.clone().json().then(j=>{ if(j && j.error==='NO_AUTORIZADO') accRevisar(); }).catch(()=>{});
+    return r;
+  }
+  return _fetchOrig(u, o);
+};
+async function accLocal(){ return (await kvGet('accEstado'))||''; }
+async function accApi(datos){ const j=await (await fetch(API,{method:'POST',body:JSON.stringify(datos)})).json(); if(!j.ok) throw new Error(j.error||'Error'); return j.r; }
+let accVista='', accMsgTxt='', accRevisando=false;
+function accPintar(){
+  let el=document.getElementById('accPantalla');
+  if(!accVista || accVista==='ok'){ if(el) el.remove(); return; }
+  kvSet('accNuevo',1);   /* este celular ya pasó por la solicitud: nunca se acepta solo */
+  if(!el){ el=document.createElement('div'); el.id='accPantalla'; el.style.cssText='position:fixed;inset:0;z-index:100000;background:#12161b;overflow:auto;padding:16px;color:#fff;font-family:inherit'; document.body.appendChild(el); }
+  const caja='max-width:460px;margin:30px auto;padding:20px 16px;border-radius:14px;background:#1f2933;border:2px solid #3a434e';
+  const btn='width:100%;margin-top:14px;padding:15px;font-size:19px;font-weight:800;border:0;border-radius:10px;background:#ffc20e;color:#12161b';
+  let h='<div style="text-align:center;font-size:22px;font-weight:800;color:#ffc20e;margin-top:10px">CONTROL OPERACIÓN</div><div style="'+caja+'">';
+  if(accVista==='pedir'){
+    h+='<div style="font-size:24px;font-weight:800;color:#ffc20e">Solicitar ingreso</div>'+
+      '<div style="font-size:17px;margin:10px 0 14px">Para usar la app, el supervisor tiene que aceptar este celular.</div>'+
+      '<div style="font-size:16px;font-weight:700;margin-bottom:6px">Tu nombre y apellido</div>'+
+      '<input id="accNom" style="width:100%;box-sizing:border-box;height:52px;font-size:19px;padding:0 12px;border-radius:10px;border:2px solid #5A6B85" aria-label="Tu nombre y apellido" placeholder="Ej: Juan Pérez">'+
+      '<button type="button" style="'+btn+'" onclick="accSolicitar()">Solicitar ingreso</button>';
+  } else if(accVista==='pend'){
+    h+='<div style="font-size:24px;font-weight:800;color:#ffc20e">⏳ Solicitud enviada</div>'+
+      '<div style="font-size:17px;margin:10px 0 14px">Espera que el supervisor acepte este celular. Cuando lo acepte, la app se abre sola.</div>'+
+      '<button type="button" style="'+btn+'" onclick="accRevisarBoton()">Revisar de nuevo</button>';
+  } else {
+    h+='<div style="font-size:24px;font-weight:800;color:#FF8A80">⛔ Celular no aceptado</div>'+
+      '<div style="font-size:17px;margin:10px 0 14px">El supervisor no aceptó este celular. Si es un error, habla con él.</div>'+
+      '<button type="button" style="'+btn+'" onclick="accRevisarBoton()">Revisar de nuevo</button>';
+  }
+  h+='<div id="accMsg" role="alert" style="margin-top:12px;font-size:17px;font-weight:700;color:#FF8A80">'+(accMsgTxt||'')+'</div></div>';
+  const nom=document.getElementById('accNom'), v=nom?nom.value:'';
+  el.innerHTML=h;
+  const nom2=document.getElementById('accNom'); if(nom2&&v) nom2.value=v;
+}
+function accMsg(t){ accMsgTxt=t; const m=document.getElementById('accMsg'); if(m) m.textContent=t; }
+async function accAplicar(e){
+  if(e==='ACEPTADO'){ await kvSet('accEstado','ACEPTADO'); const antes=accVista; accVista='ok'; accMsgTxt=''; accPintar(); if(antes && antes!=='ok'){ cargarCaex(); sincronizar(); } }
+  else if(e==='PENDIENTE'){ await kvSet('accEstado','PENDIENTE'); accVista='pend'; accMsgTxt=''; accPintar(); }
+  else if(e==='NO ACEPTADO'){ await kvSet('accEstado','NO'); accVista='no'; accMsgTxt=''; accPintar(); }
+  else if(e==='FALTA_NOMBRE'){ accMsg('Escribe tu nombre'); }
+  else if(e===''){ await kvSet('accEstado',''); accVista='pedir'; accPintar(); }
+}
+async function accRevisar(){
+  if(accRevisando) return; accRevisando=true;
+  try{
+    const ac=((await accLocal())!=='ACEPTADO' && (await ACC_ANTIGUO)) ? 'antiguo' : 'acceso';
+    await accAplicar(await accApi({accion:ac}));
+  }catch(e){} finally{ accRevisando=false; }
+}
+async function accRevisarBoton(){ accMsg('Revisando...'); await accRevisar(); if(accVista==='pend') accMsg('Todavía no te aceptan.'); else if(accVista!=='ok' && accMsgTxt==='Revisando...') accMsg(navigator.onLine?'':'Sin señal. Intenta de nuevo con señal.'); }
+async function accSolicitar(){
+  const n=String((document.getElementById('accNom')||{}).value||'').trim();
+  if(n.length<3) return accMsg('Escribe tu nombre y apellido');
+  accMsg('Enviando solicitud...');
+  try{ await accAplicar(await accApi({accion:'solicitar', nombre:n})); }catch(e){ accMsg('No se pudo enviar. Revisa que tengas señal e intenta de nuevo.'); }
+}
+(async()=>{
+  const loc=await accLocal();
+  if(loc==='ACEPTADO') accVista='ok';
+  else if(loc==='PENDIENTE') accVista='pend';
+  else if(loc==='NO') accVista='no';
+  else accVista=(await ACC_ANTIGUO)?'ok':'pedir';   /* los que ya usaban la app no ven nada: se aceptan solos */
+  if(document.body) accPintar(); else addEventListener('DOMContentLoaded',accPintar);
+  accRevisar();
+  setInterval(()=>{ if(accVista==='pend') accRevisar(); },30000);
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden && accVista!=='ok') accRevisar(); });
+  addEventListener('online',()=>{ if(accVista!=='ok') accRevisar(); });
+})();
+
 /* ====== Estado ====== */
 const HORAS = [
   {k:'horaInicio', t:'Hora inicio de turno'},
@@ -1701,7 +1782,7 @@ setInterval(()=>{
   <button type="button" onclick="actualizarApp()" style="margin-top:8px;background:#0a7d2c;color:#fff;border:0;border-radius:8px;padding:9px 26px;font-size:16px;font-weight:bold">Actualizar</button>
 </div>
 <script>
-var APP_VERSION='2026-12-03p';
+var APP_VERSION='2026-12-07a';
 (function(){
   if(location.protocol.indexOf('http')!==0 || location.hostname.indexOf('github.io')<0) return; // solo en la app del enlace
   var mostrado=false;
