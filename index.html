@@ -299,6 +299,7 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;
 <div id="guardado" class="guardado"></div>
 <main>
   <div class="tabs t4"><button id="tabForm" class="sel" onclick="verVista('form')">📝 Registro</button><button id="tabVivo" onclick="verVista('vivo')">📡 En vivo</button><button id="tabHist" onclick="verVista('hist')">📋 Historial</button><button id="tabMapa" onclick="verVista('mapa')">🗺️ Mapa</button></div>
+  <button type="button" class="compApp" onclick="compartirApp()">&#128228; COMPARTIR APP</button>
   <div id="vMapa" hidden>
     <svg id="mpSvg" viewBox="0 0 1100 1000" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
       <rect x="-2000" y="-2000" width="5100" height="5000" fill="#3a3229"/>
@@ -1782,7 +1783,7 @@ setInterval(()=>{
   <button type="button" onclick="actualizarApp()" style="margin-top:8px;background:#0a7d2c;color:#fff;border:0;border-radius:8px;padding:9px 26px;font-size:16px;font-weight:bold">Actualizar</button>
 </div>
 <script>
-var APP_VERSION='2026-12-07a';
+var APP_VERSION='2026-12-27a';
 (function(){
   if(location.protocol.indexOf('http')!==0 || location.hostname.indexOf('github.io')<0) return; // solo en la app del enlace
   var mostrado=false;
@@ -1798,6 +1799,41 @@ var APP_VERSION='2026-12-07a';
   setInterval(revisar,2*60*1000);
   document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') revisar(); });
   window.addEventListener('online',revisar);
+})();
+</script>
+<!-- COMPARTIR APP: pedido de Eric (27-12-2026), NO BORRAR -->
+<style>.compApp{display:block;width:calc(100% - 24px);max-width:520px;margin:10px auto;padding:13px 10px;border:0;border-radius:12px;background:#25D366;color:#06280f;font:800 17px Arial,sans-serif;letter-spacing:.3px;cursor:pointer;box-shadow:0 2px 5px rgba(0,0,0,.35)}</style>
+<div id="compPanel" role="dialog" aria-modal="true" aria-label="Compartir app" style="display:none;position:fixed;inset:0;z-index:99990;background:rgba(3,8,18,.75);align-items:center;justify-content:center;padding:18px">
+  <div style="background:#1f2933;border:2px solid #3a434e;border-radius:16px;max-width:360px;width:100%;box-sizing:border-box;padding:20px 16px;text-align:center;color:#fff;font-family:Arial,sans-serif">
+    <div style="font-size:21px;font-weight:800;color:#ffc20e">COMPARTIR APP</div>
+    <div id="compLink" style="font-size:14px;margin:10px 0 14px;word-break:break-all;user-select:all;-webkit-user-select:all">https://erictapia-caex.github.io/control-operacion-web/</div>
+    <a id="compWsp" target="_blank" rel="noopener" style="display:block;padding:14px;border-radius:10px;background:#25D366;color:#06280f;font-size:18px;font-weight:800;text-decoration:none">WhatsApp</a>
+    <button type="button" id="compCop" style="width:100%;margin-top:10px;padding:14px;border:0;border-radius:10px;background:#ffc20e;color:#12161b;font:800 18px Arial">Copiar link</button>
+    <button type="button" id="compCer" style="width:100%;margin-top:10px;padding:12px;border:2px solid #5A6B85;border-radius:10px;background:transparent;color:#fff;font:700 16px Arial">Cerrar</button>
+  </div>
+</div>
+<script>
+(function(){
+  var U='https://erictapia-caex.github.io/control-operacion-web/', N='CONTROL OPERACIÓN';
+  function el(i){ return document.getElementById(i); }
+  function cerrar(){ el('compPanel').style.display='none'; }
+  function panel(){ el('compWsp').href='https://wa.me/?text='+encodeURIComponent(N+'\n'+U); el('compCop').textContent='Copiar link'; el('compPanel').style.display='flex'; }
+  function listo(ok){ el('compCop').textContent=ok?'✅ Link copiado':'Mantén apretado el link para copiarlo'; }
+  function copiar(){
+    if(navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(U).then(function(){ listo(true); },viejo); else viejo();
+  }
+  function viejo(){
+    var ok=false, t=document.createElement('textarea'); t.value=U; t.style.cssText='position:fixed;left:0;top:0;opacity:0'; document.body.appendChild(t); t.select();
+    try{ ok=document.execCommand('copy'); }catch(e){} t.remove(); listo(ok);
+  }
+  /* celular: menu de compartir del telefono; PC o si no existe: cuadro con WhatsApp y copiar */
+  window.compartirApp=function(){
+    if(navigator.share && matchMedia('(pointer:coarse)').matches)
+      navigator.share({title:N,text:N,url:U}).catch(function(e){ if(!e || e.name!=='AbortError') panel(); });
+    else panel();
+  };
+  el('compCop').onclick=copiar; el('compCer').onclick=cerrar;
+  el('compPanel').onclick=function(e){ if(e.target===this) cerrar(); };
 })();
 </script>
 </body>
